@@ -10,7 +10,7 @@ const AREA_NAMES = ["PLAINS", "RIVER", "ANCIENT RUINS"];
 const fireButton = document.querySelector("#fire");
 const bombButton = document.querySelector("#bomb");
 const keys = new Set();
-const touch = { moveId: null, x: W / 2, y: 670, fireIds: new Set(), bombIds: new Set() };
+const touch = { joyId: null, joyOrigin: null, joyCurrent: null, fireIds: new Set(), bombIds: new Set() };
 
 let audio;
 let state;
@@ -48,7 +48,7 @@ function freshState() {
 
 function reset() {
   state = freshState();
-  touch.fireIds.clear(); touch.bombIds.clear(); touch.moveId = null;
+  touch.fireIds.clear(); touch.bombIds.clear(); touch.joyId = null; touch.joyOrigin = null; touch.joyCurrent = null;
   fireButton.classList.remove("active"); bombButton.classList.remove("active", "pulse-hint");
 }
 
@@ -280,9 +280,16 @@ function updatePlayer(dt) {
   if (keys.has("ArrowDown") || keys.has("KeyS")) dy += 1;
   if (dx || dy) {
     const length = Math.hypot(dx, dy); p.x += dx / length * 235 * dt; p.y += dy / length * 235 * dt;
-  } else if (touch.moveId !== null) {
-    const d = Math.hypot(touch.x - p.x, touch.y - p.y);
-    if (d > 3) { const step = Math.min(d, 330 * dt); p.x += (touch.x - p.x) / d * step; p.y += (touch.y - p.y) / d * step; }
+  } else if (touch.joyId !== null && touch.joyOrigin && touch.joyCurrent) {
+    const jx = touch.joyCurrent.x - touch.joyOrigin.x;
+    const jy = touch.joyCurrent.y - touch.joyOrigin.y;
+    const dist = Math.hypot(jx, jy);
+    const deadZone = 8;
+    if (dist > deadZone) {
+      const factor = Math.min((dist - deadZone) / 30, 1);
+      p.x += (jx / dist) * factor * 235 * dt;
+      p.y += (jy / dist) * factor * 235 * dt;
+    }
   }
   p.x = clamp(p.x, 18, W - 18); p.y = clamp(p.y, HUD_H + 45, H - 112);
 }
@@ -443,6 +450,7 @@ function draw() {
   if (state.mode === "gameover") drawEnd(false);
   if (state.mode === "victory") drawEnd(true);
   if (state.areaCard > 0 && state.mode === "playing") drawAreaCard();
+  drawJoystick();
   if (state.flash > 0) { ctx.fillStyle = "rgba(239,91,91,.3)"; ctx.fillRect(0, 0, W, H); }
   ctx.restore();
 }
@@ -583,6 +591,27 @@ function drawHud() {
   }
 }
 
+function drawJoystick() {
+  if (touch.joyId !== null && touch.joyOrigin && touch.joyCurrent && state.mode === "playing") {
+    const { x: ox, y: oy } = touch.joyOrigin;
+    const { x: cx, y: cy } = touch.joyCurrent;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(ox, oy, 38, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(85,214,208,0.12)"; ctx.fill();
+    ctx.strokeStyle = "rgba(85,214,208,0.3)"; ctx.lineWidth = 2; ctx.stroke();
+    
+    const dist = Math.hypot(cx - ox, cy - oy);
+    const angle = Math.atan2(cy - oy, cx - ox);
+    const thumbDist = Math.min(dist, 38);
+    const tx = ox + Math.cos(angle) * thumbDist;
+    const ty = oy + Math.sin(angle) * thumbDist;
+    
+    ctx.beginPath(); ctx.arc(tx, ty, 16, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(244,231,189,0.45)"; ctx.fill();
+    ctx.restore();
+  }
+}
+
 function overlayBox(y, h) { ctx.fillStyle = "rgba(9,13,24,.94)"; ctx.fillRect(30, y, W - 60, h); ctx.strokeStyle = "#55d6d0"; ctx.lineWidth = 3; ctx.strokeRect(32, y + 2, W - 64, h - 4); }
 
 function drawStart() {
@@ -626,10 +655,25 @@ function pointFromEvent(e) {
 
 canvas.addEventListener("pointerdown", e => {
   e.preventDefault(); ensureAudio(); if (state.mode !== "playing") begin();
-  if (touch.moveId === null) { const p = pointFromEvent(e); touch.moveId = e.pointerId; touch.x = p.x; touch.y = p.y; try { canvas.setPointerCapture?.(e.pointerId); } catch {} }
+  const p = pointFromEvent(e);
+  if (touch.joyId === null && p.x < W * 0.5) { 
+    touch.joyId = e.pointerId; 
+    touch.joyOrigin = { x: p.x, y: p.y }; 
+    touch.joyCurrent = { x: p.x, y: p.y };
+    try { canvas.setPointerCapture?.(e.pointerId); } catch {} 
+  }
 });
-canvas.addEventListener("pointermove", e => { if (e.pointerId === touch.moveId) { const p = pointFromEvent(e); touch.x = p.x; touch.y = p.y; } });
-function releaseMove(e) { if (e.pointerId === touch.moveId) touch.moveId = null; }
+canvas.addEventListener("pointermove", e => { 
+  if (e.pointerId === touch.joyId) { 
+    const p = pointFromEvent(e); 
+    touch.joyCurrent = { x: p.x, y: p.y }; 
+  } 
+});
+function releaseMove(e) { 
+  if (e.pointerId === touch.joyId) { 
+    touch.joyId = null; touch.joyOrigin = null; touch.joyCurrent = null; 
+  } 
+}
 canvas.addEventListener("pointerup", releaseMove); canvas.addEventListener("pointercancel", releaseMove); canvas.addEventListener("lostpointercapture", releaseMove);
 
 function bindAction(button, set, action) {
@@ -647,7 +691,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyR") reset();
 });
 addEventListener("keyup", e => keys.delete(e.code));
-addEventListener("blur", () => { keys.clear(); touch.fireIds.clear(); touch.bombIds.clear(); touch.moveId = null; fireButton.classList.remove("active"); bombButton.classList.remove("active"); });
+addEventListener("blur", () => { keys.clear(); touch.fireIds.clear(); touch.bombIds.clear(); touch.joyId = null; touch.joyOrigin = null; touch.joyCurrent = null; fireButton.classList.remove("active"); bombButton.classList.remove("active"); });
 
 function loop(now) {
   const dt = Math.min(.033, (now - lastTime) / 1000); lastTime = now;
