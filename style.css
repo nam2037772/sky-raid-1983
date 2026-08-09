@@ -97,3 +97,26 @@ canvas {
 @media (pointer: fine) and (min-width: 650px) {
   #cabinet { height: min(100dvh, 844px); width: min(46.21dvh, 390px); }
 }
+
+#exit-btn {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 10;
+  background: var(--night);
+  color: var(--cream);
+  border: 2px solid var(--cream);
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-family: monospace;
+  font-weight: bold;
+  text-decoration: none;
+  box-shadow: 2px 2px 0 #000;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+#exit-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #000;
+}
