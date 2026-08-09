@@ -60,6 +60,29 @@ canvas {
 .fire { right: max(96px, calc(env(safe-area-inset-right) + 96px)); border-color: var(--cyan); color: var(--cyan); }
 .bomb { right: max(12px, env(safe-area-inset-right)); border-color: var(--gold); color: var(--gold); }
 
+#dpad {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(15px, env(safe-area-inset-bottom));
+  width: 146px;
+  height: 146px;
+  pointer-events: none;
+}
+
+.dpad-btn {
+  position: absolute;
+  bottom: auto; /* override */
+  width: 52px; height: 52px;
+  font-size: 20px;
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+#dpad-up { top: 0; left: 47px; }
+#dpad-down { bottom: 0; left: 47px; }
+#dpad-left { top: 47px; left: 0; }
+#dpad-right { top: 47px; right: 0; }
+
 @keyframes hintPulse {
   0% { transform: scale(1); box-shadow: inset -4px -5px 0 rgba(0,0,0,.45), 3px 4px 0 #000, 0 0 0px var(--gold); }
   50% { transform: scale(1.05); box-shadow: inset -4px -5px 0 rgba(0,0,0,.45), 3px 4px 0 #000, 0 0 15px var(--gold); }
